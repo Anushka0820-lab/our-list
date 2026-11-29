@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>To-do(s)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1b1b1b;
+    --blue: #5b7c9c;
+    --line: #7b93ab;
+    --cream: #fbf3e3;
+    --paper: #fdf8ee;
+    --pink: #e98fa0;
+    --pk: #ff9fbd;
+    --pk-soft: #ffd6e0;
+    --pk-deep: #d6336c;
+    --yellow: #f6d77a;
+    --muted: #5d4a52;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: #2f5e98;
+    color: var(--ink);
+    font-family: "Nunito", system-ui, sans-serif;
+    font-size: 16px;
+    line-height: 1.45;
+    padding: 18px 14px 80px;
+    min-height: 100vh;
+  }
+
+  /* fixed painted sky + checkerboard overlay */
+  #sky { position: fixed; inset: 0; z-index: -2; }
+  #sky svg { width: 100%; height: 100%; display: block; }
+  #checks {
+    position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background: repeating-conic-gradient(rgba(251,243,227,.52) 0 25%, rgba(120,163,205,.30) 0 50%) 0 0 / 112px 112px;
+  }
+  body.nochecks #checks { display: none; }
+
+  /* customize */
+  details.custom { max-width: 620px; margin: 0 auto 16px; }
+  details.custom > summary {
+    list-style: none; cursor: pointer; display: inline-block;
+    padding: 6px 16px; border: 2px solid var(--line); border-radius: 999px;
+    background: var(--cream); font-weight: 700; font-size: 14px; color: var(--ink);
+  }
+  details.custom > summary::-webkit-details-marker { display: none; }
+  details.custom[open] > summary { background: var(--blue); color: #fff; }
+  .panel {
+    margin-top: 10px; padding: 14px; background: var(--paper);
+    border: 2.5px solid var(--line); border-radius: 20px;
+    display: grid; gap: 14px;
+  }
+  .panel h3 { margin: 0 0 6px; font-size: 15px; font-weight: 700; }
+  .opts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .opt { min-height: 40px; padding: 0 10px; font-size: 22px; }
+  .opt.txt { font-size: 15px; }
+  .opt[aria-pressed=true] { background: var(--pk); border-color: var(--ink); }
+
+  /* the notebook card */
+  .card {
+    position: relative; max-width: 620px; margin: 34px auto 0;
+    background-color: var(--paper);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .5 0 0 0 0 .42 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+    border: 3.5px solid var(--line);
+    border-radius: 34px 30px 36px 28px / 30px 36px 28px 34px;
+    box-shadow: 0 16px 40px rgba(8, 22, 55, .5);
+    padding: 34px 18px 34px;
+  }
+  .deco { position: absolute; pointer-events: none; }
+  .d-tulipTL { top: -30px; left: -14px; width: 54px; transform: rotate(-12deg); }
+  .d-tulipBR { bottom: -22px; right: -12px; width: 56px; transform: rotate(10deg); }
+  .d-bearBL { bottom: -24px; left: 18px; width: 58px; transform: rotate(-6deg); }
+  .d-pet {
+    top: -34px; right: 14px; font-size: 60px; line-height: 1; transform: rotate(7deg);
+    filter: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(2px 4px 0 rgba(53,80,107,.3));
+  }
+  .spark { position: absolute; color: #f0c25a; font-size: 20px; pointer-events: none; }
+
+  h1 {
+    font-family: "Gaegu", "Nunito", sans-serif; font-weight: 700;
+    font-size: clamp(42px, 12vw, 64px); line-height: 1; letter-spacing: .04em;
+    text-align: center; color: var(--pk-deep); text-shadow: 2px 2px 0 var(--pk-soft); margin: 4px 0 4px;
+  }
+  h1 .h { color: var(--ink); font-size: .55em; vertical-align: .25em; }
+  h1 .s { color: #f0c25a; font-size: .5em; vertical-align: .35em; }
+  .sub { text-align: center; color: var(--muted); margin: 0 0 20px; font-weight: 600; }
+
+  /* controls */
+  label.f { display: block; font-size: 13px; color: var(--muted); font-weight: 700; margin: 0 0 3px; }
+  input[type=text], input[type=url], select {
+    font: inherit; color: var(--ink); width: 100%;
+    background: var(--pk-soft); border: 2.5px solid var(--ink); border-radius: 14px;
+    padding: 9px 12px; min-height: 44px;
+  }
+  input::placeholder { color: #7a5560; opacity: 1; }
+  input:focus, select:focus, button:focus-visible, summary:focus-visible {
+    outline: 3px solid var(--pk-deep); outline-offset: 2px;
+  }
+  button {
+    font: inherit; font-weight: 700; cursor: pointer; color: var(--ink);
+    background: var(--pk-soft); border: 2.5px solid var(--ink); border-radius: 14px;
+    min-height: 44px; padding: 0 16px;
+  }
+  .primary { background: var(--pk); color: var(--ink); border-color: var(--ink); box-shadow: 3px 3px 0 var(--ink); }
+  .primary:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+  .primary:disabled { opacity: .6; }
+
+  .add { display: grid; gap: 10px; margin-bottom: 16px; }
+  .textrow { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .hidden { display: none; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; margin: 0 0 8px; }
+  .chip { min-height: 34px; padding: 0 14px; border-radius: 999px; font-weight: 600; font-size: 14px; }
+  .chip[aria-pressed=true] { background: var(--ink); color: var(--pk-soft); border-color: var(--ink); }
+
+  .sec {
+    width: 100%; display: flex; justify-content: space-between; align-items: center;
+    text-align: left; margin: 22px 0 10px; padding: 6px 14px;
+    font-family: "Gaegu", sans-serif; font-size: 27px; color: var(--ink);
+    background: transparent; border: 0; border-bottom: 2.5px dashed var(--ink); border-radius: 0;
+  }
+  .sec .n {
+    display: inline-block; min-width: 26px; text-align: center; font-family: "Nunito", sans-serif;
+    font-size: 14px; color: var(--ink); background: var(--pk); border: 2px solid var(--ink); border-radius: 999px; padding: 0 8px; margin-left: 6px; vertical-align: 3px;
+  }
+  .caret { transition: transform .15s; }
+  .sec[aria-expanded=false] .caret { transform: rotate(-90deg); }
+  ul[hidden] { display: none; }
+
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  li {
+    display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center;
+    padding: 11px 13px; border: 2.5px solid var(--ink);
+    border-radius: 18px 16px 20px 15px / 16px 20px 15px 18px;
+    background: #fff;
+  }
+  li.f-Anushka { background: var(--pk-soft); }
+  li.f-Sahil { background: var(--ink); color: #fff; }
+  li.f-Both { background: var(--pk); }
+  li.f-Sahil .meta { color: var(--pk-soft); }
+  li.f-Sahil .item-text a { color: var(--pk); }
+  .item-text { font-weight: 600; word-break: break-word; }
+  .item-text a { color: var(--pk-deep); font-size: 14px; margin-left: 4px; }
+  .meta { font-size: 13px; color: var(--muted); margin-top: 3px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .pill { background: #fff; color: var(--ink); border: 1.5px solid var(--ink); border-radius: 999px; padding: 0 9px; font-weight: 700; font-size: 12px; }
+  li.done .item-text { text-decoration: line-through; opacity: .65; }
+  .actions { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+  .markbtn { min-height: 36px; padding: 0 12px; font-size: 14px; background: var(--pk); border-color: var(--ink); box-shadow: 2px 2px 0 var(--ink); }
+  li.done .markbtn { background: #fff; }
+  .remove { min-height: 32px; padding: 0 9px; font-size: 13px; font-weight: 600; border-radius: 10px; color: var(--ink); }
+  .empty { color: var(--muted); padding: 4px 2px; font-weight: 600; }
+
+  .status { font-size: 14px; color: var(--muted); min-height: 20px; margin-top: 12px; text-align: center; }
+  .status.error { color: #b3261e; font-weight: 700; }
+  .burst { position: fixed; pointer-events: none; z-index: 50; font-size: 24px; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .d-pet { transition: transform .2s; pointer-events: auto; }
+    .d-pet:hover { transform: rotate(0deg) scale(1.1); }
+  }
+  @media (max-width: 480px) {
+    .grid2 { grid-template-columns: 1fr; }
+    .d-pet { font-size: 50px; }
+    #checks { background-size: 84px 84px; }
+  }
+</style>
+</head>
+<body>
+<div id="sky" aria-hidden="true"></div>
+<div id="checks" aria-hidden="true"></div>
+
+<details class="custom" id="custom">
+  <summary>Customize</summary>
+  <div class="panel">
+    <div><h3>Favorite animal</h3><div class="opts" id="animals"></div></div>
+    <div><h3>Checkerboard</h3><div class="opts" id="checkOpts"></div></div>
+  </div>
+</details>
+
+<div class="card">
+  <svg class="deco d-tulipTL" viewBox="0 0 60 90" aria-hidden="true">
+    <path d="M30 40 C28 60 30 75 28 88" fill="none" stroke="#7fa088" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M29 70 C14 66 8 54 8 48 C20 50 27 58 29 70Z" fill="#a9c4ab" stroke="#7fa088" stroke-width="2"/>
+    <path d="M12 14 C12 30 20 42 30 42 C40 42 48 30 48 14 C42 18 38 12 30 6 C22 12 18 18 12 14Z" fill="#f2a5b3" stroke="#c9707f" stroke-width="2.5" stroke-linejoin="round"/>
+  </svg>
+  <div class="deco d-pet" id="pet" aria-hidden="true">🐶</div>
+  <svg class="deco d-tulipBR" viewBox="0 0 60 90" aria-hidden="true">
+    <path d="M30 40 C32 60 30 75 32 88" fill="none" stroke="#7fa088" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M31 72 C46 68 52 56 52 50 C40 52 33 60 31 72Z" fill="#a9c4ab" stroke="#7fa088" stroke-width="2"/>
+    <path d="M12 14 C12 30 20 42 30 42 C40 42 48 30 48 14 C42 18 38 12 30 6 C22 12 18 18 12 14Z" fill="#f2a5b3" stroke="#c9707f" stroke-width="2.5" stroke-linejoin="round"/>
+  </svg>
+  <svg class="deco d-bearBL" viewBox="0 0 64 56" aria-hidden="true">
+    <ellipse cx="11" cy="24" rx="8" ry="16" transform="rotate(14 11 24)" fill="#e8c39a" stroke="#7b93ab" stroke-width="2.5"/>
+    <ellipse cx="53" cy="24" rx="8" ry="16" transform="rotate(-14 53 24)" fill="#e8c39a" stroke="#7b93ab" stroke-width="2.5"/>
+    <ellipse cx="32" cy="30" rx="22" ry="20" fill="#fdf6e8" stroke="#7b93ab" stroke-width="2.5"/>
+    <circle cx="42" cy="26" r="8" fill="#e8c39a" opacity=".75"/>
+    <circle cx="23" cy="27" r="2.6" fill="#35506b"/><circle cx="41" cy="27" r="2.6" fill="#35506b"/>
+    <circle cx="23.8" cy="26.2" r=".8" fill="#fff"/><circle cx="41.8" cy="26.2" r=".8" fill="#fff"/>
+    <ellipse cx="32" cy="38" rx="9" ry="6.5" fill="#fff" stroke="#7b93ab" stroke-width="1.5"/>
+    <ellipse cx="32" cy="34.5" rx="4.2" ry="3" fill="#35506b"/>
+    <path d="M32 37.5 V40.5 M32 40.5 Q28 44 25 40.5 M32 40.5 Q36 44 39 40.5" fill="none" stroke="#35506b" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M29 43 Q32 52 35 43Z" fill="#f2879f" stroke="#c9707f" stroke-width="1.5" stroke-linejoin="round"/>
+    <ellipse cx="15" cy="35" rx="4.5" ry="3" fill="#f2a5b3" opacity=".7"/><ellipse cx="49" cy="35" rx="4.5" ry="3" fill="#f2a5b3" opacity=".7"/>
+  </svg>
+  <span class="spark" style="top:16px;left:44px" aria-hidden="true">✦</span>
+  <span class="spark" style="top:30px;right:84px;font-size:15px" aria-hidden="true">✦</span>
+
+  <h1><span class="s">✦</span> To-do(s) <span class="h">♥</span></h1>
+  <p class="sub" id="summary">Loading your list…</p>
+
+  <section class="add" aria-label="Add something">
+    <div class="textrow">
+      <input type="text" id="text" maxlength="150" placeholder="add a cute plan…" aria-label="What should we do?" autocomplete="off">
+      <button class="primary" id="addBtn">+ add</button>
+    </div>
+    <div class="grid2">
+      <div>
+        <label class="f" for="who">I’m</label>
+        <select id="who"><option>Anushka</option><option>Sahil</option></select>
+      </div>
+      <div>
+        <label class="f" for="forWho">For</label>
+        <select id="forWho"><option>Both</option><option>Anushka</option><option>Sahil</option></select>
+      </div>
+      <div>
+        <label class="f" for="category">Category</label>
+        <select id="category">
+          <option>Food</option><option>Places</option><option>Activities</option><option>Movies</option>
+          <option value="__other">Other…</option>
+        </select>
+      </div>
+      <div>
+        <label class="f" for="link">Link (optional)</label>
+        <input type="url" id="link" maxlength="300" placeholder="https://…" autocomplete="off">
+      </div>
+    </div>
+    <div id="otherWrap" class="hidden">
+      <label class="f" for="otherCat">Your own category</label>
+      <input type="text" id="otherCat" maxlength="20" placeholder="e.g. Gifts, Trips" autocomplete="off">
+    </div>
+  </section>
+
+  <div class="chips" id="forChips" role="group" aria-label="Filter by person"></div>
+  <div class="chips" id="catChips" role="group" aria-label="Filter by category"></div>
+
+  <button class="sec" id="secTodo" aria-expanded="true" aria-controls="todo"><span>To do together <span class="n" id="nTodo">0</span></span><span class="caret" aria-hidden="true">▾</span></button>
+  <ul id="todo"></ul>
+  <button class="sec" id="secDone" aria-expanded="true" aria-controls="doneList"><span>Done together <span class="n" id="nDone">0</span></span><span class="caret" aria-hidden="true">▾</span></button>
+  <ul id="doneList"></ul>
+
+  <div class="status" id="status" role="status"></div>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import {
+    getFirestore, collection, addDoc, doc, updateDoc, deleteDoc,
+    onSnapshot, query, orderBy, serverTimestamp
+  } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyD4svj-E-2dwU4rQ1-WWceR7l20B7LbuM0",
+    authDomain: "our-list-341d6.firebaseapp.com",
+    projectId: "our-list-341d6",
+    storageBucket: "our-list-341d6.firebasestorage.app",
+    messagingSenderId: "725965606048",
+    appId: "1:725965606048:web:8808a08e295d9b52c50dc5"
+  };
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  const col = collection(db, "meetList");
+
+  const $ = (id) => document.getElementById(id);
+  const statusEl = $("status");
+  const DEFAULT_CATS = ["Food", "Places", "Activities", "Movies"];
+  const PEOPLE = ["All", "Anushka", "Sahil", "Both"];
+  let items = [];
+  let forFilter = "All", catFilter = "All";
+
+  /* ---------- painted starry sky (fixed background) ---------- */
+  function buildSky() {
+    let seed = 1234;
+    const rnd = () => {
+      seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const cols = ["#a9cbe8", "#e9e2b4", "#6f9fd0", "#2e5c96", "#cfdcd2", "#f1e7a8"];
+    const parts = [];
+    const centers = [[240, 320, 170], [640, 560, 200], [830, 1000, 190], [190, 1160, 210], [540, 1420, 170], [860, 300, 120]];
+    centers.forEach(([cx, cy, R], ci) => {
+      for (let k = 0; k < 4; k++) {
+        const turns = 3.2 + rnd(), off = k * Math.PI / 2, pts = [];
+        for (let a = 0; a <= turns * 2 * Math.PI; a += 0.25) {
+          const r = (a / (turns * 2 * Math.PI)) * R;
+          pts.push((cx + Math.cos(a + off) * r).toFixed(1) + " " + (cy + Math.sin(a + off) * r * 0.8).toFixed(1));
+        }
+        parts.push('<path d="M' + pts.join(" L") + '" fill="none" stroke="' + cols[(ci + k) % cols.length] +
+          '" stroke-width="' + (6 + rnd() * 6).toFixed(1) + '" stroke-linecap="round" opacity="' + (0.35 + rnd() * 0.3).toFixed(2) + '"/>');
+      }
+    });
+    for (let i = 0; i < 22; i++) {
+      const base = 80 + i * 70, pts = [];
+      for (let x = -50; x <= 1050; x += 40) {
+        pts.push(x + " " + (base + Math.sin(x / 90 + i) * 22 + Math.sin(x / 37 + i * 2) * 6).toFixed(1));
+      }
+      parts.push('<path d="M' + pts.join(" L") + '" fill="none" stroke="' + cols[i % cols.length] +
+        '" stroke-width="' + (4 + rnd() * 5).toFixed(1) + '" stroke-linecap="round" opacity="0.28"/>');
+    }
+    let glow = '<circle cx="850" cy="170" r="62" fill="#f3d067"/>';
+    [82, 104, 128].forEach((r, i) => { glow += '<circle cx="850" cy="170" r="' + r + '" fill="none" stroke="#f6e6a0" stroke-width="5" opacity="' + (0.4 - i * 0.1) + '"/>'; });
+    [[140, 150], [380, 90], [560, 260], [120, 520], [700, 120], [960, 520], [330, 700]].forEach(([x, y]) => {
+      glow += '<circle cx="' + x + '" cy="' + y + '" r="9" fill="#f7e29a"/>' +
+        '<circle cx="' + x + '" cy="' + y + '" r="20" fill="none" stroke="#f7e29a" stroke-width="3" opacity=".45"/>';
+    });
+    $("sky").innerHTML =
+      '<svg viewBox="0 0 1000 1600" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">' +
+      '<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c3566"/><stop offset=".55" stop-color="#2f5e98"/><stop offset="1" stop-color="#5d8fba"/></linearGradient>' +
+      '<filter id="paint" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.012 0.02" numOctaves="2" seed="4" result="n"/>' +
+      '<feDisplacementMap in="SourceGraphic" in2="n" scale="26"/></filter></defs>' +
+      '<rect width="1000" height="1600" fill="url(#g)"/><g filter="url(#paint)">' + parts.join("") + '</g>' + glow + '</svg>';
+  }
+  buildSky();
+
+  /* ---------- look (saved on each device) ---------- */
+  const ANIMALS = ["🐶", "🐕", "🐩", "🐰", "🐼", "🦊", "🐱", "🦦", "🐸", "🦋", "🐧", "🦄"];
+  let theme = { pet: "🐶", checks: true };
+  try {
+    const saved = JSON.parse(localStorage.getItem("meetTheme3") || "null");
+    if (saved) theme = Object.assign(theme, saved);
+    if (theme.pet === "🐻") theme.pet = "🐶";
+  } catch (e) {}
+
+  function applyTheme() {
+    $("pet").textContent = theme.pet;
+    document.body.classList.toggle("nochecks", !theme.checks);
+    try { localStorage.setItem("meetTheme3", JSON.stringify(theme)); } catch (e) {}
+    $("animals").innerHTML = "";
+    ANIMALS.forEach((a) => {
+      const b = document.createElement("button");
+      b.className = "opt"; b.textContent = a;
+      b.setAttribute("aria-label", "Animal " + a);
+      b.setAttribute("aria-pressed", String(theme.pet === a));
+      b.addEventListener("click", () => { theme.pet = a; applyTheme(); });
+      $("animals").appendChild(b);
+    });
+    $("checkOpts").innerHTML = "";
+    [[true, "On"], [false, "Off"]].forEach(([v, label]) => {
+      const b = document.createElement("button");
+      b.className = "opt txt"; b.textContent = label;
+      b.setAttribute("aria-pressed", String(theme.checks === v));
+      b.addEventListener("click", () => { theme.checks = v; applyTheme(); });
+      $("checkOpts").appendChild(b);
+    });
+  }
+
+  /* ---------- who is on this device ---------- */
+  try {
+    const w = localStorage.getItem("meetWho");
+    if (w === "Anushka" || w === "Sahil") $("who").value = w;
+  } catch (e) {}
+  $("who").addEventListener("change", () => {
+    try { localStorage.setItem("meetWho", $("who").value); } catch (e) {}
+  });
+  $("category").addEventListener("change", () => {
+    const other = $("category").value === "__other";
+    $("otherWrap").classList.toggle("hidden", !other);
+    if (other) $("otherCat").focus();
+  });
+
+  function setStatus(msg, isError) {
+    statusEl.textContent = msg || "";
+    statusEl.className = "status" + (isError ? " error" : "");
+  }
+
+  function burst(el) {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const r = el.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    for (let i = 0; i < 10; i++) {
+      const s = document.createElement("span");
+      s.className = "burst";
+      s.textContent = i % 3 === 0 ? "💖" : (i % 3 === 1 ? theme.pet : "✨");
+      s.style.left = cx + "px"; s.style.top = cy + "px";
+      document.body.appendChild(s);
+      const ang = (Math.PI * 2 * i) / 10 + Math.random() * 0.5;
+      const d = 50 + Math.random() * 60;
+      s.animate([
+        { transform: "translate(-50%,-50%) scale(.4)", opacity: 1 },
+        { transform: "translate(calc(-50% + " + Math.cos(ang) * d + "px), calc(-50% + " + (Math.sin(ang) * d - 30) + "px)) scale(1.1)", opacity: 0 }
+      ], { duration: 800, easing: "ease-out" }).onfinish = () => s.remove();
+    }
+  }
+
+  /* ---------- list ---------- */
+  const forOf = (i) => (i.for === "Anushka" || i.for === "Sahil") ? i.for : "Both";
+
+  function renderChips() {
+    const extra = [];
+    items.forEach((i) => { if (i.category && !DEFAULT_CATS.includes(i.category) && !extra.includes(i.category)) extra.push(i.category); });
+    const cats = ["All", ...DEFAULT_CATS, ...extra];
+    if (!cats.includes(catFilter)) catFilter = "All";
+    const make = (el, list, cur, set) => {
+      el.innerHTML = "";
+      list.forEach((c) => {
+        const b = document.createElement("button");
+        b.className = "chip"; b.textContent = c;
+        b.setAttribute("aria-pressed", String(c === cur));
+        b.addEventListener("click", () => { set(c); renderChips(); render(); });
+        el.appendChild(b);
+      });
+    };
+    make($("forChips"), PEOPLE, forFilter, (c) => { forFilter = c; });
+    make($("catChips"), cats, catFilter, (c) => { catFilter = c; });
+  }
+
+  function safeLink(raw) {
+    if (!raw) return "";
+    try {
+      const u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : "https://" + raw);
+      return (u.protocol === "http:" || u.protocol === "https:") ? u.href : "";
+    } catch (e) { return ""; }
+  }
+
+  function makeRow(item) {
+    const li = document.createElement("li");
+    li.className = "f-" + forOf(item) + (item.done ? " done" : "");
+
+    const mid = document.createElement("div");
+    const t = document.createElement("div");
+    t.className = "item-text";
+    t.append(document.createTextNode(item.text));
+    const href = safeLink(item.link);
+    if (href) {
+      const a = document.createElement("a");
+      a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer";
+      a.textContent = "[link]";
+      t.append(" ", a);
+    }
+    const m = document.createElement("div");
+    m.className = "meta";
+    const pill = document.createElement("span");
+    pill.className = "pill"; pill.textContent = item.category || "Other";
+    const fw = document.createElement("span");
+    fw.textContent = "for " + forOf(item).toLowerCase();
+    m.append(pill, fw);
+    if (item.addedBy) { const by = document.createElement("span"); by.textContent = "by " + item.addedBy.toLowerCase(); m.append(by); }
+    mid.append(t, m);
+
+    const toggle = document.createElement("button");
+    toggle.className = "markbtn";
+    toggle.textContent = item.done ? "Undo" : "Mark done";
+    toggle.addEventListener("click", () => {
+      if (!item.done) burst(toggle);
+      updateDoc(doc(db, "meetList", item.id), { done: !item.done })
+        .catch(() => setStatus("Couldn’t update that item. Check your connection and try again.", true));
+    });
+
+    const rm = document.createElement("button");
+    rm.className = "remove"; rm.textContent = "Remove";
+    rm.addEventListener("click", () => {
+      if (!confirm("Remove “" + item.text + "” from the list?")) return;
+      deleteDoc(doc(db, "meetList", item.id)).catch(() => setStatus("Couldn’t remove that item. Try again.", true));
+    });
+
+    const actions = document.createElement("div");
+    actions.className = "actions";
+    actions.append(toggle, rm);
+    li.append(mid, actions);
+    return li;
+  }
+
+  function fillList(el, list, emptyMsg) {
+    el.innerHTML = "";
+    if (!list.length) { const p = document.createElement("div"); p.className = "empty"; p.textContent = emptyMsg; el.appendChild(p); return; }
+    list.forEach((i) => el.appendChild(makeRow(i)));
+  }
+
+  function render() {
+    const shown = items.filter((i) =>
+      (forFilter === "All" || forOf(i) === forFilter) && (catFilter === "All" || i.category === catFilter));
+    const todoList = shown.filter((i) => !i.done), doneList = shown.filter((i) => i.done);
+    fillList($("todo"), todoList, "nothing here yet. add the first thing you want to do together.");
+    fillList($("doneList"), doneList, "press “Mark done” on a plan once you’ve done it together.");
+    $("nTodo").textContent = todoList.length;
+    $("nDone").textContent = doneList.length;
+    const open = items.filter((i) => !i.done).length;
+    $("summary").textContent = items.length
+      ? open + " to do, " + (items.length - open) + " done together"
+      : "our lil plans ☆";
+  }
+
+  async function addItem() {
+    const text = $("text").value.trim();
+    let category = $("category").value;
+    if (category === "__other") {
+      category = $("otherCat").value.trim();
+      if (!category) { setStatus("Type your own category name, or pick one from the list.", true); return; }
+    }
+    if (!text) { setStatus("Type something to add first.", true); return; }
+    const rawLink = $("link").value.trim();
+    const link = safeLink(rawLink);
+    if (rawLink && !link) { setStatus("That link doesn’t look right. Use a web address like https://example.com", true); return; }
+    setStatus("");
+    $("addBtn").disabled = true;
+    try {
+      await addDoc(col, { text, category, for: $("forWho").value, link, done: false, addedBy: $("who").value, createdAt: serverTimestamp() });
+      $("text").value = ""; $("otherCat").value = ""; $("link").value = "";
+      $("text").focus();
+    } catch (e) {
+      setStatus("Couldn’t save that. Check your connection and the database rules, then try again.", true);
+    }
+    $("addBtn").disabled = false;
+  }
+  $("addBtn").addEventListener("click", addItem);
+  $("text").addEventListener("keydown", (e) => { if (e.key === "Enter") addItem(); });
+
+  [["secTodo", "todo"], ["secDone", "doneList"]].forEach(([btn, list]) => {
+    $(btn).addEventListener("click", () => {
+      const open = $(btn).getAttribute("aria-expanded") === "true";
+      $(btn).setAttribute("aria-expanded", String(!open));
+      $(list).hidden = open;
+    });
+  });
+
+  applyTheme(); renderChips(); render();
+
+  onSnapshot(
+    query(col, orderBy("createdAt", "asc")),
+    (snap) => {
+      items = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((i) => i.kind !== "note");
+      setStatus(""); renderChips(); render();
+    },
+    () => setStatus("Can’t reach the database. Check your connection and the Firestore rules.", true)
+  );
+</script>
+</body>
+</html>
