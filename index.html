@@ -167,6 +167,16 @@
   .remove { min-height: 32px; padding: 0 9px; font-size: 13px; font-weight: 600; border-radius: 10px; }
   .empty { color: var(--muted); padding: 4px 2px; font-weight: 600; }
 
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+  .toolbox { border: 2.5px solid var(--ink); border-radius: 18px; background: var(--pk); padding: 14px; box-shadow: 3px 3px 0 var(--ink); margin-bottom: 8px; }
+  .toolbox .lbl { font-size: 13px; font-weight: 700; }
+  .toolbox .big { font-family: "Gaegu", sans-serif; font-size: 28px; line-height: 1.15; margin: 6px 0 12px; word-break: break-word; }
+  .toolbox .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .toolbox .chips { margin-bottom: 4px; }
+  .memory { font-style: italic; font-size: 14px; margin-top: 5px; word-break: break-word; }
+  .memedit { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; margin-top: 8px; }
+  .memedit .lblrow { grid-column: 1 / -1; font-size: 13px; font-weight: 700; }
+  .memedit button { min-height: 40px; padding: 0 12px; }
   .status { font-size: 14px; color: var(--muted); min-height: 20px; margin-top: 12px; text-align: center; }
   .status.error { color: #b3261e; font-weight: 700; }
   .burst { position: fixed; pointer-events: none; z-index: 50; font-size: 24px; }
@@ -269,6 +279,12 @@
       <div class="chips" id="whenChips" role="group" aria-label="Filter by timeline"></div>
     </details>
 
+    <div class="tools">
+      <button id="pickBtn">🎲 Pick for us</button>
+      <button id="qBtn">💬 Question card</button>
+    </div>
+    <div class="toolbox" id="toolBox" hidden></div>
+
     <button class="sec" id="secTodo" aria-expanded="true" aria-controls="todo"><span>To do together <span class="n" id="nTodo">0</span></span><span class="caret" aria-hidden="true">▾</span></button>
     <ul id="todo"></ul>
     <button class="sec" id="secDone" aria-expanded="true" aria-controls="doneList"><span>Done together <span class="n" id="nDone">0</span></span><span class="caret" aria-hidden="true">▾</span></button>
@@ -314,7 +330,7 @@
     <div class="deco d-pet pet" aria-hidden="true">🐶</div>
     <a class="back" href="#">← back</a>
     <h1><span class="s">✦</span> k!nk(s) <span class="h">♥</span></h1>
-    <p class="sub" id="jSummary">our little secret list</p>
+    <p class="sub" id="jSummary" hidden></p>
     <section class="add" aria-label="Add to the jar">
       <div class="textrow">
         <input type="text" id="jText" maxlength="150" placeholder="what do you want to try…" aria-label="What do you want?" autocomplete="off">
@@ -364,6 +380,7 @@
   let customCats = [];  // shared categories {id, name}
   let pendingCat = "";
   let forFilter = "All", catFilter = "All", whenFilter = "All";
+  let editingId = "", editingDraft = "";
 
   /* ---------- look (saved on each device) ---------- */
   const ANIMALS = ["🐶", "🐕", "🐩", "🐰", "🐼", "🦊", "🐱", "🦦", "🐸", "🦋", "🐧", "🦄"];
@@ -442,6 +459,7 @@
     items.forEach((i) => add(i.category));
     return out;
   }
+  const isDefaultCat = (n) => DEFAULT_CATS.some((x) => x.toLowerCase() === String(n || "").toLowerCase());
   const canonical = (name) => allCats().find((x) => x.toLowerCase() === name.toLowerCase()) || "";
 
   function updateCatUi() {
@@ -495,8 +513,7 @@
   const personOf = (i) => i.space === "jar" ? ((i.addedBy === "Anushka" || i.addedBy === "Sahil") ? i.addedBy : "Both") : forOf(i);
 
   function renderChips() {
-    const cats = ["All", ...allCats()];
-    if (!cats.includes(catFilter)) catFilter = "All";
+    const cats = ["All", ...DEFAULT_CATS, "Custom"];
     const make = (el, list, cur, set) => {
       el.innerHTML = "";
       list.forEach((c) => {
@@ -547,14 +564,71 @@
     if (item.addedBy) m.append(plain("by " + item.addedBy.toLowerCase()));
     mid.append(t, m);
 
+    if (item.done && item.memory) {
+      const mem = document.createElement("div");
+      mem.className = "memory";
+      mem.textContent = "♡ " + item.memory;
+      mid.append(mem);
+    }
+
+    if (item.done && editingId === item.id) {
+      const ed = document.createElement("div");
+      ed.className = "memedit";
+      const lbl = document.createElement("div");
+      lbl.className = "lblrow"; lbl.textContent = "How was it? (optional)";
+      const inp = document.createElement("input");
+      inp.type = "text"; inp.className = "memInput"; inp.maxLength = 150;
+      inp.placeholder = "a line to remember it by…";
+      inp.setAttribute("aria-label", "How was it?");
+      inp.value = editingDraft;
+      inp.addEventListener("input", () => { editingDraft = inp.value; });
+      const save = document.createElement("button");
+      save.textContent = "Save"; save.className = "primary";
+      const skip = document.createElement("button");
+      skip.textContent = "Skip";
+      const doSave = () => {
+        const val = inp.value.trim();
+        editingId = ""; editingDraft = "";
+        if (val !== (item.memory || "")) {
+          updateDoc(doc(db, "meetList", item.id), { memory: val })
+            .catch(() => setStatus("Couldn’t save that memory. Check your connection and try again.", true));
+        }
+        render();
+      };
+      save.addEventListener("click", doSave);
+      inp.addEventListener("keydown", (e) => { if (e.key === "Enter") doSave(); });
+      skip.addEventListener("click", () => { editingId = ""; editingDraft = ""; render(); });
+      ed.append(lbl, inp, save, skip);
+      mid.append(ed);
+    }
+
     const toggle = document.createElement("button");
     toggle.className = "markbtn";
     toggle.textContent = item.done ? "Undo" : "Mark done";
     toggle.addEventListener("click", () => {
-      if (!item.done) burst(toggle);
+      if (!item.done) {
+        burst(toggle);
+        if (item.space !== "jar") { editingId = item.id; editingDraft = ""; }
+      } else if (editingId === item.id) { editingId = ""; editingDraft = ""; }
       updateDoc(doc(db, "meetList", item.id), { done: !item.done })
         .catch(() => setStatus("Couldn’t update that item. Check your connection and try again.", true));
     });
+
+    const actions = document.createElement("div");
+    actions.className = "actions";
+    actions.append(toggle);
+
+    if (item.done) {
+      const mb = document.createElement("button");
+      mb.className = "remove";
+      mb.textContent = item.memory ? "Edit memory" : "Add memory";
+      mb.addEventListener("click", () => {
+        editingId = editingId === item.id ? "" : item.id;
+        editingDraft = item.memory || "";
+        render();
+      });
+      actions.append(mb);
+    }
 
     const rm = document.createElement("button");
     rm.className = "remove"; rm.textContent = "Remove";
@@ -562,10 +636,8 @@
       if (!confirm("Remove “" + item.text + "”?")) return;
       deleteDoc(doc(db, "meetList", item.id)).catch(() => setStatus("Couldn’t remove that item. Try again.", true));
     });
+    actions.append(rm);
 
-    const actions = document.createElement("div");
-    actions.className = "actions";
-    actions.append(toggle, rm);
     li.append(mid, actions);
     return li;
   }
@@ -576,11 +648,16 @@
     list.forEach((i) => el.appendChild(makeRow(i)));
   }
 
-  function render() {
-    const shown = items.filter((i) =>
+  function getShown() {
+    return items.filter((i) =>
       (forFilter === "All" || forOf(i) === forFilter) &&
-      (catFilter === "All" || i.category === catFilter) &&
+      (catFilter === "All" || (catFilter === "Custom" ? !isDefaultCat(i.category) : i.category === catFilter)) &&
       (whenFilter === "All" || i.when === whenFilter));
+  }
+
+  function render() {
+    const hadFocus = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains("memInput");
+    const shown = getShown();
     const todoList = shown.filter((i) => !i.done), doneList = shown.filter((i) => i.done);
     fillList($("todo"), todoList, "nothing here yet. add the first thing you want to do together.");
     fillList($("doneList"), doneList, "press “Mark done” on a plan once you’ve done it together.");
@@ -594,7 +671,12 @@
     fillList($("jDone"), jd, "press “Mark done” once it’s done.");
     $("jnTodo").textContent = jt.length;
     $("jnDone").textContent = jd.length;
-    $("jSummary").textContent = jarItems.length ? jt.length + " to do, " + jd.length + " done" : "our little secret list";
+    $("jSummary").textContent = jarItems.length ? jt.length + " to do, " + jd.length + " done" : "";
+    $("jSummary").hidden = !jarItems.length;
+    if (hadFocus && editingId) {
+      const el = document.querySelector(".memInput");
+      if (el) { el.focus(); const n = el.value.length; el.setSelectionRange(n, n); }
+    }
   }
 
   async function addItem() {
@@ -648,6 +730,128 @@
       $(list).hidden = open;
     });
   });
+
+  /* ---------- Pick for us + Question cards ---------- */
+  const QUESTIONS = {
+    "Cute": [
+      "What’s your favorite memory of us so far?",
+      "What’s one tiny thing I do that always makes you smile?",
+      "If we could teleport for one day, where should we go first?",
+      "What song reminds you of us right now?",
+      "What’s the first thing you want to do when we’re in the same room?",
+      "Describe our perfect lazy Sunday together.",
+      "What’s a nickname you secretly love?",
+      "What’s something small I did that you still think about?",
+      "If we had a tiny cafe together, what would we name it?",
+      "What’s one thing you want us to try together this year?",
+      "What’s your favorite thing about how we talk to each other?",
+      "What would our couple movie be called?"
+    ],
+    "Deep": [
+      "What’s something you’re proud of yourself for lately?",
+      "What’s a fear about the future that you rarely say out loud?",
+      "What does feeling loved look like for you on a normal day?",
+      "What’s a dream you haven’t told many people?",
+      "What’s one thing you wish I understood better about you?",
+      "What was a moment that changed how you see yourself?",
+      "How do you like to be comforted on a rough day?",
+      "What does a happy life look like to you in five years?",
+      "What’s something you’re still learning to forgive yourself for?",
+      "What’s one thing you’d like us to get better at together?",
+      "When do you feel most like yourself?",
+      "What’s something you’re grateful for today?"
+    ],
+    "Silly": [
+      "If we were a pair of cartoon animals, which ones would we be?",
+      "What’s the weirdest food combo you secretly enjoy?",
+      "In a zombie apocalypse, what would our roles be?",
+      "What would our reality show be called?",
+      "Which of us would get lost first in a new city?",
+      "What’s the most useless superpower you’d love to have?",
+      "If our pets could talk, what would they say about us?",
+      "What’s the most embarrassing song you know every word to?",
+      "Pick an outfit for me to wear on our next video call, no rules.",
+      "What’s your most irrational pet peeve?",
+      "If we opened a restaurant, what would the only dish on the menu be?",
+      "What emoji describes you today, and why?"
+    ],
+    "Would you rather": [
+      "Would you rather spend a week in a cozy snowy cabin or on a sunny beach with me?",
+      "Would you rather have a movie night every week or a surprise adventure every month?",
+      "Would you rather travel the world together or build a dream home together?",
+      "Would you rather be able to teleport to each other anytime or read each other’s mind for one day?",
+      "Would you rather eat only street food forever or only home-cooked meals?",
+      "Would you rather have breakfast dates or midnight snack dates?",
+      "Would you rather live in a tiny house by the sea or a big flat in a busy city?",
+      "Would you rather get a handwritten letter or a voice note every day?",
+      "Would you rather know exactly when we’ll meet next or be surprised at the station?",
+      "Would you rather always be a little late or always be way too early?",
+      "Would you rather cook together every night or order in and watch shows?",
+      "Would you rather have a pet dog or a pet cat in our future home?"
+    ]
+  };
+  const box = $("toolBox");
+  let qCat = "Any", deck = [], lastQ = "", lastPickId = "";
+
+  function shuffle(a) {
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+  function nextQuestion() {
+    if (!deck.length) {
+      const pool = qCat === "Any" ? Object.values(QUESTIONS).flat() : QUESTIONS[qCat];
+      deck = shuffle(pool.slice());
+      if (deck.length > 1 && deck[deck.length - 1] === lastQ) deck.unshift(deck.pop());
+    }
+    lastQ = deck.pop();
+    return lastQ;
+  }
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; };
+  const btn = (txt, fn, cls) => { const b = el("button", cls, txt); b.addEventListener("click", fn); return b; };
+
+  function showQuestion(q) {
+    box.innerHTML = "";
+    const chips = el("div", "chips");
+    ["Any", ...Object.keys(QUESTIONS)].forEach((c) => {
+      const b = btn(c, () => { qCat = c; deck = []; showQuestion(nextQuestion()); }, "chip");
+      b.setAttribute("aria-pressed", String(c === qCat));
+      chips.appendChild(b);
+    });
+    const row = el("div", "row");
+    row.append(btn("Next question", () => showQuestion(nextQuestion()), "primary"), btn("Close", () => { box.hidden = true; }));
+    box.append(chips, el("div", "big", q), row);
+    box.hidden = false;
+  }
+
+  function showPick() {
+    const c = getShown().filter((i) => !i.done);
+    box.innerHTML = "";
+    if (!c.length) {
+      box.append(el("div", "big", "Nothing to pick from yet. Add a plan first!"), btn("Close", () => { box.hidden = true; }));
+      box.hidden = false;
+      return;
+    }
+    let pool = c.length > 1 ? c.filter((i) => i.id !== lastPickId) : c;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    lastPickId = pick.id;
+    const row = el("div", "row");
+    row.append(
+      btn("Pick again", showPick, "primary"),
+      btn("Mark done", () => {
+        burst(box);
+        if (pick.space !== "jar") { editingId = pick.id; editingDraft = ""; }
+        updateDoc(doc(db, "meetList", pick.id), { done: true })
+          .catch(() => setStatus("Couldn’t update that item. Check your connection and try again.", true));
+        box.hidden = true;
+      }),
+      btn("Close", () => { box.hidden = true; })
+    );
+    const info = [pick.category, pick.when].filter(Boolean).join(" · ");
+    box.append(el("div", "lbl", "How about this one…"), el("div", "big", pick.text), el("div", "lbl", info), row);
+    box.hidden = false;
+  }
+  $("pickBtn").addEventListener("click", showPick);
+  $("qBtn").addEventListener("click", () => showQuestion(nextQuestion()));
 
   /* ---------- pages: main and the jar ---------- */
   function route() {
